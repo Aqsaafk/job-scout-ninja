@@ -13,5 +13,4 @@ wheels/
 .env
 
 # Scraped data output files — excluded from version control
-data/**/*.txt
 

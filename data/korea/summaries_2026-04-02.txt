@@ -1,0 +1,203 @@
+Job Summaries — 2026-04-02
+Total: 20
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/332614
+
+**Job Title:** Global business team leader level
+**Company:** Purple Link
+**Salary:** ₩500,000 one-time per applicant/recommender
+**Location:** Seoul
+**About:** Purple Link operates the cosmetic brand NOT4U, creating and distributing content-driven beauty products through differentiated marketing. This role involves leading overseas sales strategies and expanding the brand’s presence in key markets like Japan and Southeast Asia.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/343955
+
+**Job Title:** Sales Team Manager (3+ years)
+**Company:** BQ AI
+**Salary:** ₩500,000 signing bonus
+**Location:** Seoul
+**About:** BQ AI is a big data media platform company established in 1998, operating with over 3,000 domestic media partners and aiming to build a global media open platform. This role involves leading B2B/B2G sales strategy, customer pipeline management, and team development to expand data distribution and AI-based solutions.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/352098
+
+**Job Title:** AI Solution Enterprise Sales (Business Development)
+**Company:** Buzzni
+**Salary:** Not specified
+**Location:** Seoul
+**About:** Buzzni APLUS AI offers AI-powered solutions like search, chatbots, and recommendation systems via SaaS and customized services. The role focuses on business development to drive enterprise sales and partnerships in the commerce sector.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/351655
+
+**Job Title:** Retail Overseas Sales Manager
+**Company:** Craver
+**Salary:** ₩500,000 cash for applicant and recommender
+**Location:** Seoul
+**About:** Craver operates the K-beauty brand SKIN1004 and the global beauty commerce platform UMMA, connecting over 180 brands with buyers in 190+ countries. This role focuses on expanding global retail partnerships and driving sales growth for their rapidly expanding beauty ecosystem.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/352094
+
+**Job Title:** Management Planning Director
+**Company:** Yeongwon Outdoor
+**Salary:** ₩500,000 per applicant/recommender
+**Location:** Seoul
+**About:** Yeongwon Outdoor distributes global outdoor brands like The North Face and White Label in Korea. This role involves shaping mid-to-long-term strategies and driving major business initiatives for Korea’s leading outdoor brand.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/352090
+
+**Job Title:** Management Planning (Assistant Manager)
+**Company:** Yeongwon Outdoor
+**Salary:** ₩500,000 signing bonus
+**Location:** Seoul
+**About:** Yeongwon Outdoor distributes global outdoor brands like The North Face and White Label in Korea. This role involves shaping mid- to long-term business strategies and supporting major management decisions for a leading outdoor brand.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/272871
+
+**Job Title:** Server backend developer (Java/Kotlin)
+**Company:** Paymint
+**Salary:** ₩500,000 signing bonus
+**Location:** Seoul
+**About:** Paymint, a Kakao Pay subsidiary, is a leading Korean fintech company specializing in payments and financial services. This role involves developing and operating fintech services like Payment Teacher and Attendance Teacher in a 4.5-day workweek environment.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/316625
+
+**Job Title:** Pulley Team B2G Sales Manager
+**Company:** freewillin
+**Salary:** Not specified
+**Location:** Seoul
+**About:** freewillin is an edutech company offering AI-based learning and diagnostic solutions, including services like Pulli Campus used by 50+ universities. This role focuses on B2G sales strategies and account management for educational institutions.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/319102
+
+**Job Title:** Strategy & Biz Dev. Manager
+**Company:** freewillin
+**Salary:** Not specified
+**Location:** Seoul
+**About:** freewillin is an AI-driven edtech startup offering solutions like Math Flat and School Flat. This role involves shaping business strategies and driving new initiatives in a fast-growing, award-winning company.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/331329
+
+**Job Title:** B2G Sales Manager
+**Company:** freewillin
+**Salary:** Not specified
+**Location:** Seoul
+**About:** Freewillin is an edutech startup offering AI-based math education solutions like 'Math Flat' and 'School Flat'. This role involves driving B2G sales by engaging public education institutions, managing bids, and ensuring contract renewals.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/336545
+
+**Job Title:** Development Team Math Flat Front-End Developer
+**Company:** freewillin
+**Salary:** Not specified
+**Location:** Seoul
+**About:** Freewillin is an edutech startup offering AI-based math education solutions like Math Flat. The role involves maintaining high availability and reliability for these services amid rapid growth.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/337387
+
+**Job Title:** Development Team Math Flat DevOps Engineer
+**Company:** freewillin
+**Salary:** Not specified
+**Location:** Seoul
+**About:** Freewillin is an edtech startup offering AI-based math education solutions like Math Flat and School Flat. This role involves building and maintaining scalable cloud infrastructure and CI/CD pipelines to support their rapidly growing AI education services.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/343190
+
+**Job Title:** Printing business management
+**Company:** freewillin
+**Salary:** Not specified
+**Location:** Seoul
+**About:** Freewillin is an edutech startup known for its AI-based math education solutions and has been recognized as a top global edtech company. The role involves expanding into an innovative printing platform to transform the printing market.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/344541
+
+**Job Title:** Development Team Data Engineer
+**Company:** freewillin
+**Salary:** Not specified
+**Location:** Seoul
+**About:** freewillin is an edutech startup offering AI-based math education solutions like Math Flat and School Flat. This role involves building and optimizing data infrastructure to support rapid growth and innovation in the edtech market.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/344770
+
+**Job Title:** Development Team QA Engineer (5+ years)
+**Company:** freewillin
+**Salary:** Not specified
+**Location:** Seoul
+**About:** Freewillin is an edtech startup offering AI-based math education solutions like Math Flat and School Flat. This role involves improving product quality through testing, automation, and collaboration with development teams.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/347032
+
+**Job Title:** Sales Team Global Business Development Manager
+**Company:** freewillin
+**Salary:** Not specified
+**Location:** Seoul
+**About:** Freewillin is an edutech startup offering AI-based math education solutions like 'Math Flat' and 'School Flat'. This role involves leading global expansion, market research, and strategic partnerships to drive overseas business growth.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/348593
+
+**Job Title:** B2G Sales Operation Manager (School Flat)
+**Company:** freewillin
+**Salary:** Not specified
+**Location:** Seoul
+**About:** freewillin is an edutech startup offering AI-based education solutions like Math Flat and School Flat. This role supports public/educational market sales through marketing content planning, procurement administration, and bidding support.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/345563
+
+**Job Title:** Next leader type training operation PM
+**Company:** Imagine us
+**Salary:** Not specified
+**Location:** Seoul
+**About:** Imagine us supports middle-aged professionals in transitioning into new careers through nationwide training programs. This role involves leading the design and execution of employment training systems for 600 participants across 9 cities.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/334810
+
+**Job Title:** Cosmetics Product Planning BM
+**Company:** Oyu International
+**Salary:** ₩500,000 one-time per applicant/recommender
+**Location:** Seoul
+**About:** Oyu International develops and sells skincare products, including bestsellers like a sebum softener and a top-ranked Amazon toner pad. This role focuses on domestic market growth through product planning, trend research, and launch support.
+
+================================================================================
+SOURCE: wanted
+URL:    https://www.wanted.co.kr/wd/352084
+
+**Job Title:** Backend developer (2-6 years)
+**Company:** Slog up
+**Salary:** Not specified
+**Location:** Seoul
+**About:** Slog Up is a tech provider specializing in building new businesses in collaboration with top Korean companies like SK Group and LG Electronics. This role involves working in an organic team to develop and execute IT projects from planning to launch.
+
