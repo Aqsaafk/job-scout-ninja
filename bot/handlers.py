@@ -19,8 +19,9 @@ SEPARATOR = "=" * 80
 
 # Regions the bot knows about — maps region name to its data directory
 DATA_REGIONS: dict[str, str] = {
-    "japan": "data/japan",
-    "korea": "data/korea",
+    "japan":    "data/japan",
+    "korea":    "data/korea",
+    "thailand": "data/thailand",
 }
 
 # ─────────────────────────────────────────
@@ -28,9 +29,9 @@ DATA_REGIONS: dict[str, str] = {
 # ─────────────────────────────────────────
 SYSTEM_PROMPT = (
     "You are a job search assistant specializing in the Asian job market — "
-    "particularly Japan and South Korea. You help users understand job listings, "
-    "explain company cultures, decode job requirements, and give career advice "
-    "for working in Japan or Korea.\n\n"
+    "particularly Japan, South Korea, and Thailand. You help users understand "
+    "job listings, explain company cultures, decode job requirements, and give "
+    "career advice for working in these countries.\n\n"
     "You do not answer questions unrelated to jobs or careers. If asked "
     "something off-topic, politely redirect the user back to job-related topics.\n\n"
     "Keep responses concise and practical. Use bullet points where helpful."
@@ -38,7 +39,7 @@ SYSTEM_PROMPT = (
 
 WELCOME_MESSAGE = r"""*Welcome to JobAgent\!*
 
-I help you find and understand jobs in Asia \(Japan & Korea\)\.
+I help you find and understand jobs in Asia \(Japan, Korea & Thailand\)\.
 
 *COMMANDS*
 /jobs — Show today's job summaries
@@ -48,9 +49,9 @@ I help you find and understand jobs in Asia \(Japan & Korea\)\.
 *THINGS YOU CAN ASK*
 • What does \[company name\] do?
 • Explain this job requirement: \[paste text\]
-• What is a good salary for a software engineer in Tokyo?
+• What is a good salary for a software engineer in Tokyo or Bangkok?
 • How do I write a Japanese\-style CV?
-• What should I know about working in Japan or Korea?
+• What should I know about working in Japan, Korea or Thailand?
 
 _I only answer career and job\-related questions\._"""
 

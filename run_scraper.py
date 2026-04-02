@@ -13,12 +13,14 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 from scrapers.base import save_jobs
 from scrapers.japan.rikunabi import RikunabiScraper
+from scrapers.korea.wanted import WantedScraper
+from scrapers.thailand.jobsdb import JobsDBScraper
 
 # Map each region to its (scraper class, browser locale) pair.
-# Add new regions here once their scrapers are implemented.
 REGION_CONFIG: dict[str, tuple] = {
-    "japan": (RikunabiScraper, "ja-JP"),
-    # "korea": (SaraminScraper, "ko-KR"),  # uncomment when implemented
+    "japan":    (RikunabiScraper, "ja-JP"),
+    "korea":    (WantedScraper,   "ko-KR"),
+    "thailand": (JobsDBScraper,   "en-US"),
 }
 
 CHROME_UA = (
@@ -26,6 +28,15 @@ CHROME_UA = (
     "AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/120.0.0.0 Safari/537.36"
 )
+
+# Script injected into every page before any JS runs — hides Playwright's
+# automation fingerprint from bot-detection systems like Saramin's.
+ANTI_DETECTION_SCRIPT = """
+    Object.defineProperty(navigator, 'webdriver', {get: () => undefined});
+    window.chrome = { runtime: {} };
+    Object.defineProperty(navigator, 'plugins', {get: () => [1, 2, 3]});
+    Object.defineProperty(navigator, 'languages', {get: () => ['ko-KR', 'ko', 'en-US', 'en']});
+"""
 
 
 async def run(region: str):
@@ -36,9 +47,20 @@ async def run(region: str):
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(
             headless=True,
-            args=["--no-sandbox", "--disable-setuid-sandbox"],
+            args=[
+                "--no-sandbox",
+                "--disable-setuid-sandbox",
+                # Prevents sites from detecting Chrome is automation-controlled
+                "--disable-blink-features=AutomationControlled",
+            ],
         )
-        context = await browser.new_context(locale=locale, user_agent=CHROME_UA)
+        context = await browser.new_context(
+            locale=locale,
+            user_agent=CHROME_UA,
+            viewport={"width": 1920, "height": 1080},
+        )
+        await context.add_init_script(ANTI_DETECTION_SCRIPT)
+
         scraper = scraper_cls(await context.new_page())
         jobs    = await scraper.scrape()
         await browser.close()
@@ -54,7 +76,8 @@ def main():
         default="japan",
         help="Region to scrape (default: japan)",
     )
-    args = parser.parse_args()
+    # parse_known_args so --debug passes through to sys.argv (read by scrapers/base.py)
+    args, _ = parser.parse_known_args()
     asyncio.run(run(args.region))
 
 

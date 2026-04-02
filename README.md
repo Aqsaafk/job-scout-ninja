@@ -1,6 +1,6 @@
 # JobAgent
 
-An automated job crawler and Telegram bot for the Asian job market — currently supporting **Japan** (Rikunabi), with **Korea** (Saramin) coming soon.
+An automated job crawler and Telegram bot for the Asian job market — currently supporting **Japan** (Rikunabi), **Korea** (Wanted), and **Thailand** (JobsDB).
 
 The pipeline runs in three stages: scrape → summarize → serve via Telegram.
 
@@ -40,8 +40,10 @@ jobAgent/
 │   ├── base.py                  # BaseScraper ABC, JobListing model, translate(), save_jobs()
 │   ├── japan/
 │   │   └── rikunabi.py          # RikunabiScraper — Rikunabi new-grad listings
-│   └── korea/
-│       └── saramin.py           # SaraminScraper — placeholder (not yet implemented)
+│   ├── korea/
+│   │   └── wanted.py            # WantedScraper — Wanted.co.kr
+│   └── thailand/
+│       └── jobsdb.py            # JobsDBScraper — JobsDB Thailand (th.jobsdb.com)
 │
 ├── summarizers/
 │   └── summarizer.py            # parse_jobs_file(), summarise_jobs(), save_summaries()
@@ -52,7 +54,8 @@ jobAgent/
 │
 ├── data/
 │   ├── japan/                   # Output files for Japan (gitignored *.txt)
-│   └── korea/                   # Output files for Korea (gitignored *.txt)
+│   ├── korea/                   # Output files for Korea (gitignored *.txt)
+│   └── thailand/                # Output files for Thailand (gitignored *.txt)
 │
 ├── run_scraper.py               # Entry point: scrape job listings
 ├── run_summarizer.py            # Entry point: summarize with Mistral AI
@@ -97,10 +100,10 @@ Run the three stages in order each day. The scraper and summarizer are one-shot 
 
 ```bash
 # Stage 1 — scrape listings (takes a few minutes due to per-page waits)
-uv run run_scraper.py --region japan
+uv run run_scraper.py --region japan      # or --region korea / --region thailand
 
 # Stage 2 — summarize with Mistral AI
-uv run run_summarizer.py --region japan
+uv run run_summarizer.py --region japan   # or --region korea / --region thailand
 
 # Stage 3 — start the Telegram bot (runs until Ctrl+C)
 uv run run_bot.py
@@ -131,6 +134,30 @@ uv run run_bot.py
 | `/jobs` | Show today's job summaries from all regions |
 | `/search <keyword>` | Filter today's jobs by keyword (case-insensitive) |
 | free text | Ask the AI assistant anything about jobs or careers in Japan/Korea |
+
+---
+
+## Tuning Scrapers with Debug Mode
+
+Both scrapers support a `--debug` flag that dumps extra info to help tune CSS selectors without touching any code.
+
+```bash
+uv run run_scraper.py --region korea --debug
+```
+
+**Debug output includes:**
+- All unique `href` links found on the listing page — use this to verify the URL pattern being matched
+- All elements found near Korean/Japanese field labels — use this to identify the right CSS classes for location, salary, and deadline
+
+If a field keeps returning empty, find its label text in the debug output and add it to the corresponding `find_after_label(...)` call in the scraper.
+
+### Korea-specific notes
+
+Wanted.co.kr is a React SPA — job cards are injected by JS after initial load. If `get_listing_urls()` returns 0 results:
+1. Run with `--debug` to see what links the page rendered
+2. Try increasing `wait_for_timeout` in `get_listing_urls()` if cards haven't loaded yet
+3. The `LIST_URL` can be swapped for a category-specific page, e.g. backend jobs:
+   `https://www.wanted.co.kr/wdlist/518/10110`
 
 ---
 

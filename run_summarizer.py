@@ -20,7 +20,7 @@ load_dotenv()
 MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY", "")
 MISTRAL_MODEL   = os.getenv("MISTRAL_MODEL", "mistral-small-latest")
 
-REGIONS = ["japan", "korea"]
+REGIONS = ["japan", "korea", "thailand"]
 
 
 def main():

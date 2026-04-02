@@ -108,6 +108,10 @@ class BaseScraper(ABC):
     def _debug_links(self, soup: BeautifulSoup, label: str):
         if not DEBUG:
             return
+        title = soup.title.string.strip() if soup.title and soup.title.string else "(no title)"
+        body_text = soup.get_text()[:300].replace("\n", " ").strip()
+        print(f"\n[DEBUG {label}] Page title: {title}")
+        print(f"[DEBUG {label}] Page preview: {body_text}")
         all_hrefs = [a.get("href", "") for a in soup.select("a[href]")]
         unique = sorted(set(h for h in all_hrefs if h and not h.startswith("#")))
         print(f"\n[DEBUG {label}] {len(unique)} unique links found:")
