@@ -1,45 +1,44 @@
-import asyncio
-import sys
 import os
 from datetime import date
 from pathlib import Path
 from dotenv import load_dotenv
-from telegram import Update
-from telegram.ext import (
-    Application,
-    CommandHandler,
-    MessageHandler,
-    filters,
-    ContextTypes,
-)
-from telegram.error import TelegramError
-from telegram.constants import ParseMode
 from mistralai import Mistral
+from telegram import Update
+from telegram.ext import ContextTypes
+from telegram.constants import ParseMode
 
 load_dotenv()
 
 # ─────────────────────────────────────────
 #  CONFIG
 # ─────────────────────────────────────────
-BOT_TOKEN       = os.getenv("BOT_TOKEN", "")
 MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY", "")
 MISTRAL_MODEL   = os.getenv("MISTRAL_MODEL", "mistral-small-latest")
 
+SEPARATOR = "=" * 80
+
+# Regions the bot knows about — maps region name to its data directory
+DATA_REGIONS: dict[str, str] = {
+    "japan": "data/japan",
+    "korea": "data/korea",
+}
+
 # ─────────────────────────────────────────
-#  SYSTEM PROMPT
+#  PROMPTS & MESSAGES
 # ─────────────────────────────────────────
 SYSTEM_PROMPT = (
-    "You are a job search assistant specializing in the Japanese job market. "
-    "You help users understand job listings, explain company cultures, decode "
-    "Japanese job requirements, and give career advice for working in Japan.\n\n"
+    "You are a job search assistant specializing in the Asian job market — "
+    "particularly Japan and South Korea. You help users understand job listings, "
+    "explain company cultures, decode job requirements, and give career advice "
+    "for working in Japan or Korea.\n\n"
     "You do not answer questions unrelated to jobs or careers. If asked "
     "something off-topic, politely redirect the user back to job-related topics.\n\n"
     "Keep responses concise and practical. Use bullet points where helpful."
 )
 
-WELCOME_MESSAGE = """*Welcome to JobAgent — Japan Edition\!*
+WELCOME_MESSAGE = r"""*Welcome to JobAgent\!*
 
-I help you find and understand jobs in Japan\.
+I help you find and understand jobs in Asia \(Japan & Korea\)\.
 
 *COMMANDS*
 /jobs — Show today's job summaries
@@ -51,18 +50,16 @@ I help you find and understand jobs in Japan\.
 • Explain this job requirement: \[paste text\]
 • What is a good salary for a software engineer in Tokyo?
 • How do I write a Japanese\-style CV?
-• What should I know about working in Japan?
+• What should I know about working in Japan or Korea?
 
 _I only answer career and job\-related questions\._"""
-
-SEPARATOR = "=" * 80
 
 # ─────────────────────────────────────────
 #  MISTRAL SETUP
 # ─────────────────────────────────────────
 client = Mistral(api_key=MISTRAL_API_KEY)
 
-# Per-user conversation history: { user_id: list of message dicts }
+# Per-user conversation history — ephemeral, resets on bot restart
 user_history: dict[int, list] = {}
 
 
@@ -81,7 +78,7 @@ def load_summaries(filepath: str) -> list[dict]:
     if not path.exists():
         return []
 
-    text  = path.read_text(encoding="utf-8")
+    text   = path.read_text(encoding="utf-8")
     blocks = text.split(SEPARATOR)
     summaries = []
 
@@ -90,9 +87,9 @@ def load_summaries(filepath: str) -> list[dict]:
         if not block or block.startswith("Job Summaries"):
             continue
 
-        lines  = block.splitlines()
-        source = ""
-        url    = ""
+        lines      = block.splitlines()
+        source     = ""
+        url        = ""
         body_lines = []
 
         for line in lines:
@@ -111,11 +108,15 @@ def load_summaries(filepath: str) -> list[dict]:
 
 
 def get_today_summaries() -> list[dict]:
-    return load_summaries(f"summaries_{date.today()}.txt")
+    """Load today's summaries from all configured regions."""
+    filename = f"summaries_{date.today()}.txt"
+    all_summaries = []
+    for data_dir in DATA_REGIONS.values():
+        all_summaries.extend(load_summaries(str(Path(data_dir) / filename)))
+    return all_summaries
 
 
 def format_summary_message(s: dict) -> str:
-    """Format a single summary for Telegram — append the URL at the bottom."""
     return f"{s['body']}\n\n[View listing]({s['url']})"
 
 
@@ -135,14 +136,17 @@ async def cmd_jobs(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if not summaries:
         await update.message.reply_text(
-            "No job summaries found for today.\n"
+            "No job summaries found for today\\.\n"
             "Run the scraper and summariser first:\n"
-            "`uv run scraper.py && uv run summarizer.py`",
+            "`uv run run_scraper\\.py && uv run run_summarizer\\.py`",
             parse_mode=ParseMode.MARKDOWN_V2,
         )
         return
 
-    await update.message.reply_text(f"Found *{len(summaries)}* job listings for today:", parse_mode=ParseMode.MARKDOWN_V2)
+    await update.message.reply_text(
+        f"Found *{len(summaries)}* job listings for today:",
+        parse_mode=ParseMode.MARKDOWN_V2,
+    )
 
     for s in summaries:
         try:
@@ -152,7 +156,6 @@ async def cmd_jobs(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 disable_web_page_preview=True,
             )
         except Exception:
-            # Fallback to plain text if markdown fails
             await update.message.reply_text(
                 f"{s['body']}\n\n{s['url']}",
                 disable_web_page_preview=True,
@@ -164,7 +167,7 @@ async def cmd_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if not keyword:
         await update.message.reply_text(
-            "Please provide a keyword. Example: `/search engineer`",
+            "Please provide a keyword\\. Example: `/search engineer`",
             parse_mode=ParseMode.MARKDOWN_V2,
         )
         return
@@ -173,10 +176,16 @@ async def cmd_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
     matches   = [s for s in summaries if keyword in s["body"].lower()]
 
     if not matches:
-        await update.message.reply_text(f'No jobs found matching "*{keyword}*".', parse_mode=ParseMode.MARKDOWN_V2)
+        await update.message.reply_text(
+            f'No jobs found matching "*{keyword}*"\\.',
+            parse_mode=ParseMode.MARKDOWN_V2,
+        )
         return
 
-    await update.message.reply_text(f'Found *{len(matches)}* job\(s\) matching "*{keyword}*":', parse_mode=ParseMode.MARKDOWN_V2)
+    await update.message.reply_text(
+        f'Found *{len(matches)}* job\\(s\\) matching "*{keyword}*":',
+        parse_mode=ParseMode.MARKDOWN_V2,
+    )
 
     for s in matches:
         try:
@@ -222,50 +231,3 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.reply_text(reply)
     print(f"[bot → {user_name}] {reply[:80]}{'...' if len(reply) > 80 else ''}")
-
-
-# ─────────────────────────────────────────
-#  STARTUP CONNECTION TEST
-# ─────────────────────────────────────────
-async def test_connection(app: Application):
-    try:
-        me = await app.bot.get_me()
-        print(f"[ok] Telegram connected: @{me.username}")
-    except TelegramError as e:
-        print(f"[error] Invalid bot token: {e}")
-        sys.exit(1)
-
-    print(f"[ok] Mistral model: {MISTRAL_MODEL}")
-    print("[ready] Bot is running. Send it a message on Telegram!\n")
-
-
-# ─────────────────────────────────────────
-#  MAIN
-# ─────────────────────────────────────────
-async def main():
-    app = Application.builder().token(BOT_TOKEN).build()
-
-    app.add_handler(CommandHandler("start",  cmd_start))
-    app.add_handler(CommandHandler("help",   cmd_help))
-    app.add_handler(CommandHandler("jobs",   cmd_jobs))
-    app.add_handler(CommandHandler("search", cmd_search))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
-
-    await app.initialize()
-    await test_connection(app)
-    await app.start()
-    await app.updater.start_polling(drop_pending_updates=True)
-
-    print("Press Ctrl+C to stop.")
-    try:
-        await asyncio.Event().wait()
-    except (KeyboardInterrupt, SystemExit):
-        pass
-    finally:
-        await app.updater.stop()
-        await app.stop()
-        await app.shutdown()
-
-
-if __name__ == "__main__":
-    asyncio.run(main())

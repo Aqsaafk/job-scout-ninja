@@ -12,3 +12,6 @@ wheels/
 # Environment variables — never commit this
 .env
 
+# Scraped data output files — excluded from version control
+data/**/*.txt
+
