@@ -279,4 +279,31 @@ def trigger_refresh(region: str) -> str:
         return f"Refresh failed: {e}"
 
 
-ALL_TOOLS = [get_regions, list_jobs, search_jobs, trigger_refresh]
+@tool
+def check_subscription_status(user_id: int) -> str:
+    """
+    Check whether a Telegram user is subscribed to job alert notifications.
+    Call this when the user asks if they are subscribed, their notification status,
+    or anything about their job alert subscription with this bot.
+    Use the current user's Telegram ID provided in the system context.
+    """
+    try:
+        from db.client import get_users_collection
+        user = get_users_collection().find_one({"user_id": user_id})
+        if user is None or not user.get("subscribed"):
+            return (
+                "You are *not subscribed* to job notifications. "
+                "Send /subscribe to start receiving alerts when new listings are added."
+            )
+        regions      = user.get("regions", [])
+        last_notified = user.get("last_notified")
+        last_str     = f" Last alert sent: {last_notified.strftime('%Y-%m-%d')}" if last_notified else ""
+        return (
+            f"You *are subscribed* to job alerts for: {', '.join(regions)}.{last_str} "
+            "Send /unsubscribe if you want to stop."
+        )
+    except Exception as e:
+        return f"Could not check subscription status: {e}"
+
+
+ALL_TOOLS = [get_regions, list_jobs, search_jobs, trigger_refresh, check_subscription_status]

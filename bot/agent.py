@@ -28,6 +28,7 @@ from typing import Annotated
 
 from dotenv import load_dotenv
 from langchain_core.messages import SystemMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_mistralai import ChatMistralAI
 from langgraph.checkpoint.mongodb import MongoDBSaver
 from langgraph.graph import END, START, StateGraph
@@ -43,17 +44,28 @@ MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY", "")
 MISTRAL_MODEL   = os.getenv("MISTRAL_MODEL", "mistral-small-latest")
 MONGODB_URI     = os.getenv("MONGODB_URI", "")
 
-SYSTEM_PROMPT = (
+_SYSTEM_PROMPT_BASE = (
     "You are a job search assistant specialising in the Asian job market — "
     "particularly Japan, South Korea, and Thailand. "
-    "You help users understand job listings, explain company cultures, "
+    "You help users find jobs, understand listings, explain company cultures, "
     "decode job requirements, and give career advice for working in these countries.\n\n"
-    "You have access to tools that let you search and list today's job summaries. "
+
+    "YOU ALSO MANAGE THIS BOT'S OWN NOTIFICATION SUBSCRIPTIONS. "
+    "If a user asks whether they are subscribed, their notification status, "
+    "or anything about job alerts from this bot — use the check_subscription_status tool "
+    "with their Telegram ID (provided below). "
+    "If they want to subscribe or unsubscribe, tell them to use /subscribe or /unsubscribe.\n\n"
+
+    "You have access to tools that let you search and list job summaries. "
     "Use them proactively when a user asks about available jobs or roles — "
     "do not ask the user to run commands themselves.\n\n"
-    "You do not answer questions unrelated to jobs or careers. "
-    "If asked something off-topic, politely redirect back to job-related topics.\n\n"
+
+    "You only answer questions about: jobs, careers, working in Asia, "
+    "and this bot's own notification subscription feature. "
+    "For anything else (weather, news, random trivia, etc.), politely redirect.\n\n"
+
     "Keep responses concise and practical. Use bullet points where helpful.\n\n"
+
     "FORMATTING — your replies are sent via Telegram. Follow these rules exactly:\n"
     "- Use *bold* for emphasis (single asterisks, not double)\n"
     "- Use _italic_ for secondary info\n"
@@ -61,7 +73,9 @@ SYSTEM_PROMPT = (
     "- Use - for bullet points\n"
     "- Never use ### or any markdown headers (##, #, ===, ---)\n"
     "- Never use **double asterisks**\n"
-    "- Keep each job listing as a clean bullet list, not a wall of text"
+    "- Keep each job listing as a clean bullet list, not a wall of text\n\n"
+
+    "Current user's Telegram ID: {user_id}"
 )
 
 # ─────────────────────────────────────────
@@ -82,13 +96,16 @@ llm = ChatMistralAI(
 ).bind_tools(ALL_TOOLS)
 
 
-async def agent_node(state: AgentState) -> dict:
+async def agent_node(state: AgentState, config: RunnableConfig) -> dict:
     """Call the LLM with the current message history."""
     messages = state["messages"]
 
-    # Prepend system prompt if this is the start of a conversation
+    # Prepend system prompt if this is the start of a conversation.
+    # Inject the user's Telegram ID so the LLM can pass it to check_subscription_status.
     if not any(isinstance(m, SystemMessage) for m in messages):
-        messages = [SystemMessage(content=SYSTEM_PROMPT)] + messages
+        thread_id = config.get("configurable", {}).get("thread_id", "unknown")
+        system    = _SYSTEM_PROMPT_BASE.format(user_id=thread_id)
+        messages  = [SystemMessage(content=system)] + messages
 
     response = await llm.ainvoke(messages)
     return {"messages": [response]}
