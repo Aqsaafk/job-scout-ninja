@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JobAgent — Architecture</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:ital,wght@0,300;0,400;0,600;1,400&display=swap');
+
+  :root {
+    --bg:      #09090f;
+    --surface: #10101a;
+    --border:  #1c1c2e;
+    --p1:      #7c6af7;
+    --p2:      #f76a8a;
+    --p3:      #6af7c8;
+    --p4:      #f7c46a;
+    --text:    #ddddf5;
+    --muted:   #5a5a7a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    padding: 48px 40px 64px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 48px;
+  }
+  header h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: 18px;
+    color: var(--p1);
+    letter-spacing: 0.04em;
+  }
+  header p {
+    font-size: 13px;
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  /* ── SECTION LABELS ── */
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+
+  /* ── BOXES ── */
+  .box {
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    padding: 16px 18px;
+  }
+
+  .box-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    margin-bottom: 7px;
+  }
+
+  .box-body {
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.65;
+  }
+
+  .tags { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .tag {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+
+  .box.p1 { border-color: var(--p1); }
+  .box.p1 .box-title { color: var(--p1); }
+  .box.p1 .tag { background: rgba(124,106,247,.15); color: var(--p1); }
+
+  .box.p2 { border-color: var(--p2); }
+  .box.p2 .box-title { color: var(--p2); }
+  .box.p2 .tag { background: rgba(247,106,138,.15); color: var(--p2); }
+
+  .box.p3 { border-color: var(--p3); }
+  .box.p3 .box-title { color: var(--p3); }
+  .box.p3 .tag { background: rgba(106,247,200,.15); color: var(--p3); }
+
+  .box.p4 { border-color: var(--p4); }
+  .box.p4 .box-title { color: var(--p4); }
+  .box.p4 .tag { background: rgba(247,196,106,.15); color: var(--p4); }
+
+  .box.dim { border-color: #1c1c2e; background: rgba(255,255,255,.02); }
+  .box.dim .box-title { color: var(--muted); }
+
+  /* ── PIPELINE ROW ── */
+  .pipeline {
+    display: flex;
+    align-items: flex-start;
+    gap: 0;
+    margin-bottom: 48px;
+  }
+
+  .pipeline .box { flex: 1; }
+
+  .pipe-arrow {
+    flex: 0 0 64px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 28px;
+    gap: 4px;
+  }
+
+  .pipe-arrow svg { color: var(--muted); }
+  .pipe-arrow span {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: .04em;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* ── AGENT PANEL ── */
+  .agent-panel {
+    border: 1px solid var(--p1);
+    border-radius: 14px;
+    background: rgba(124,106,247,.04);
+    padding: 28px 24px 24px;
+    position: relative;
+    margin-bottom: 48px;
+  }
+
+  .agent-panel-label {
+    position: absolute;
+    top: -11px;
+    left: 18px;
+    background: var(--bg);
+    padding: 0 10px;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: var(--p1);
+  }
+
+  .agent-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0;
+    margin-bottom: 24px;
+  }
+
+  .agent-row .box { flex: 1; }
+
+  .bi-arrow {
+    flex: 0 0 64px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 28px;
+    gap: 3px;
+  }
+
+  .bi-arrow span {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: .04em;
+  }
+
+  /* ── STORAGE ROW ── */
+  .storage-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  /* ── DOWN ARROW from pipeline to agent ── */
+  .down-arrow {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 16px;
+    gap: 2px;
+  }
+  .down-arrow span {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: .05em;
+  }
+
+  /* ── LEGEND ── */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    justify-content: center;
+    margin-top: 8px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .ldot {
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  code {
+    font-family: 'Space Mono', monospace;
+    font-size: 10.5px;
+    color: inherit;
+    opacity: .85;
+  }
+
+  hr { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .animate { animation: fadeUp .55s ease both; }
+  .d1 { animation-delay: .05s; }
+  .d2 { animation-delay: .15s; }
+  .d3 { animation-delay: .25s; }
+  .d4 { animation-delay: .35s; }
+  .d5 { animation-delay: .45s; }
+  .d6 { animation-delay: .55s; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>JobAgent</h1>
+  <p>system architecture &amp; data flow</p>
+</header>
+
+<!-- ═══════════════════════════════════════
+     SECTION 1 — OFFLINE PIPELINE
+════════════════════════════════════════ -->
+<div class="section-label">01 &nbsp;/&nbsp; offline data pipeline &nbsp;(run manually via CLI)</div>
+
+<div class="pipeline">
+
+  <!-- SCRAPERS -->
+  <div class="box p1 animate d1">
+    <div class="box-title">SCRAPERS</div>
+    <div class="box-body">
+      Playwright + BeautifulSoup<br>
+      Rikunabi (Japan) · Wanted (Korea) · JobsDB (Thailand)<br><br>
+      Google Translate for inline field translation<br><br>
+      <code>uv run run_scraper.py --region japan</code>
+    </div>
+    <div class="tags">
+      <span class="tag">scrapers/japan/</span>
+      <span class="tag">scrapers/korea/</span>
+      <span class="tag">scrapers/thailand/</span>
+    </div>
+  </div>
+
+  <!-- ARROW -->
+  <div class="pipe-arrow animate d2">
+    <svg width="24" height="18" viewBox="0 0 24 18" fill="none">
+      <line x1="0" y1="9" x2="20" y2="9" stroke="#3a3a5c" stroke-width="1.5"/>
+      <polyline points="14,3 20,9 14,15" stroke="#3a3a5c" stroke-width="1.5" fill="none"/>
+    </svg>
+    <span>jobs_DATE.txt</span>
+  </div>
+
+  <!-- SUMMARIZER -->
+  <div class="box p2 animate d2">
+    <div class="box-title">SUMMARIZER</div>
+    <div class="box-body">
+      Mistral AI API · one call per listing<br>
+      Structured English summaries from raw job data<br><br>
+      <code>uv run run_summarizer.py --region japan</code>
+    </div>
+    <div class="tags">
+      <span class="tag">summarizers/summarizer.py</span>
+      <span class="tag">mistral-small-latest</span>
+    </div>
+  </div>
+
+  <!-- ARROW -->
+  <div class="pipe-arrow animate d3">
+    <svg width="24" height="18" viewBox="0 0 24 18" fill="none">
+      <line x1="0" y1="9" x2="20" y2="9" stroke="#3a3a5c" stroke-width="1.5"/>
+      <polyline points="14,3 20,9 14,15" stroke="#3a3a5c" stroke-width="1.5" fill="none"/>
+    </svg>
+    <span>summaries_DATE.txt</span>
+  </div>
+
+  <!-- DATA FILES -->
+  <div class="box p3 animate d3">
+    <div class="box-title">DATA FILES (DISK)</div>
+    <div class="box-body">
+      Flat text files, date-stamped, per region<br><br>
+      <code>data/japan/jobs_2026-04-02.txt</code><br>
+      <code>data/japan/summaries_2026-04-02.txt</code><br>
+      <code>data/korea/…</code><br>
+      <code>data/thailand/…</code>
+    </div>
+    <div class="tags">
+      <span class="tag">gitignored</span>
+      <span class="tag">today-only (bot)</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── down connector ── -->
+<div class="down-arrow animate d4">
+  <svg width="18" height="28" viewBox="0 0 18 28" fill="none">
+    <line x1="9" y1="0" x2="9" y2="22" stroke="#3a3a5c" stroke-width="1.5"/>
+    <polyline points="3,16 9,22 15,16" stroke="#3a3a5c" stroke-width="1.5" fill="none"/>
+  </svg>
+  <span>bot reads summaries_DATE.txt</span>
+</div>
+
+<!-- ═══════════════════════════════════════
+     SECTION 2 — LANGGRAPH AGENT
+════════════════════════════════════════ -->
+<div class="section-label">02 &nbsp;/&nbsp; langgraph react agent &nbsp;(live, runs as telegram bot)</div>
+
+<div class="agent-panel animate d4">
+  <div class="agent-panel-label">langgraph stategraph · bot/agent.py</div>
+
+  <div class="agent-row">
+
+    <!-- TELEGRAM -->
+    <div class="box p4">
+      <div class="box-title">TELEGRAM BOT</div>
+      <div class="box-body">
+        python-telegram-bot<br><br>
+        <strong style="color:var(--text)">/start · /help</strong> → welcome message<br>
+        <strong style="color:var(--text)">/jobs</strong> → all today's listings<br>
+        <strong style="color:var(--text)">/search [kw]</strong> → keyword filter<br><br>
+        <strong style="color:var(--text)">Free text</strong> → routed to LangGraph agent<br><br>
+        <code>thread_id = str(telegram user_id)</code>
+      </div>
+      <div class="tags">
+        <span class="tag">bot/main.py</span>
+        <span class="tag">bot/handlers.py</span>
+      </div>
+    </div>
+
+    <!-- BIDIRECTIONAL ARROW -->
+    <div class="bi-arrow">
+      <svg width="24" height="14" viewBox="0 0 24 14" fill="none">
+        <line x1="0" y1="7" x2="20" y2="7" stroke="#3a3a5c" stroke-width="1.5"/>
+        <polyline points="14,2 20,7 14,12" stroke="#3a3a5c" stroke-width="1.5" fill="none"/>
+      </svg>
+      <span>HumanMessage</span>
+      <svg width="24" height="14" viewBox="0 0 24 14" fill="none" style="transform:scaleX(-1)">
+        <line x1="0" y1="7" x2="20" y2="7" stroke="#3a3a5c" stroke-width="1.5"/>
+        <polyline points="14,2 20,7 14,12" stroke="#3a3a5c" stroke-width="1.5" fill="none"/>
+      </svg>
+      <span>AIMessage</span>
+    </div>
+
+    <!-- AGENT NODE -->
+    <div class="box p1">
+      <div class="box-title">AGENT NODE</div>
+      <div class="box-body">
+        <code>ChatMistralAI</code> with tools bound<br><br>
+        Decides each turn:<br>
+        → reply directly (no tool needed), or<br>
+        → emit <code>tool_calls</code> for ToolNode<br><br>
+        System prompt: career assistant for Asia<br>
+        Refuses off-topic questions
+      </div>
+      <div class="tags">
+        <span class="tag">langchain-mistralai</span>
+        <span class="tag">bot/agent.py</span>
+      </div>
+    </div>
+
+    <!-- BIDIRECTIONAL ARROW -->
+    <div class="bi-arrow">
+      <svg width="24" height="14" viewBox="0 0 24 14" fill="none">
+        <line x1="0" y1="7" x2="20" y2="7" stroke="#3a3a5c" stroke-width="1.5"/>
+        <polyline points="14,2 20,7 14,12" stroke="#3a3a5c" stroke-width="1.5" fill="none"/>
+      </svg>
+      <span>tool_calls</span>
+      <svg width="24" height="14" viewBox="0 0 24 14" fill="none" style="transform:scaleX(-1)">
+        <line x1="0" y1="7" x2="20" y2="7" stroke="#3a3a5c" stroke-width="1.5"/>
+        <polyline points="14,2 20,7 14,12" stroke="#3a3a5c" stroke-width="1.5" fill="none"/>
+      </svg>
+      <span>ToolMessage</span>
+    </div>
+
+    <!-- TOOL NODE -->
+    <div class="box p3">
+      <div class="box-title">TOOL NODE</div>
+      <div class="box-body">
+        Executes whichever tool the agent requested.<br>
+        Returns result as a message back to agent node.<br><br>
+        <strong style="color:var(--text)">get_regions()</strong> — available regions + freshness<br>
+        <strong style="color:var(--text)">list_jobs(region)</strong> — all today's summaries<br>
+        <strong style="color:var(--text)">search_jobs(query, region?)</strong> — keyword match<br>
+        <strong style="color:var(--text)">trigger_refresh(region)</strong> — run scraper + summarizer
+      </div>
+      <div class="tags">
+        <span class="tag">bot/tools.py</span>
+        <span class="tag">langgraph ToolNode</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- STORAGE -->
+  <div class="section-label" style="margin-bottom:12px">state &amp; persistence</div>
+  <div class="storage-row">
+
+    <div class="box p3" style="border-color:#2a4a3a">
+      <div class="box-title">MONGODB ATLAS &nbsp;—&nbsp; jobagent db</div>
+      <div class="box-body">
+        <strong style="color:var(--text)">checkpoints</strong> collection<br>
+        Full <code>AgentState</code> (message history) per user, per turn.<br>
+        Keyed by <code>thread_id = telegram user_id</code><br>
+        Survives bot restarts — conversation context is never lost.<br><br>
+        <strong style="color:var(--text)">checkpoint_writes</strong> collection<br>
+        Intermediate tool-call state within a single turn.
+      </div>
+      <div class="tags">
+        <span class="tag">MongoDBSaver</span>
+        <span class="tag">langgraph-checkpoint-mongodb</span>
+        <span class="tag">pymongo</span>
+      </div>
+    </div>
+
+    <div class="box dim">
+      <div class="box-title">PHASE 2 (NOT YET BUILT)</div>
+      <div class="box-body">
+        Move job listings + summaries into MongoDB<br>
+        <code>jobagent.jobs</code> · <code>jobagent.summaries</code><br><br>
+        Enables cross-date search, user subscription list,<br>
+        and proactive "new jobs today!" notifications.<br><br>
+        Pipeline orchestration via a second LangGraph<br>
+        StateGraph with scheduled execution.
+      </div>
+      <div class="tags">
+        <span class="tag" style="background:rgba(255,255,255,.05);color:var(--muted)">pipeline/orchestrator.py</span>
+        <span class="tag" style="background:rgba(255,255,255,.05);color:var(--muted)">/subscribe command</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<hr>
+
+<!-- LEGEND -->
+<div class="legend">
+  <div class="legend-item"><div class="ldot" style="background:var(--p1)"></div>Scrapers / LangGraph Agent</div>
+  <div class="legend-item"><div class="ldot" style="background:var(--p2)"></div>Summarizer</div>
+  <div class="legend-item"><div class="ldot" style="background:var(--p3)"></div>Data / Tools / MongoDB</div>
+  <div class="legend-item"><div class="ldot" style="background:var(--p4)"></div>Telegram Bot</div>
+  <div class="legend-item"><div class="ldot" style="background:var(--muted)"></div>Phase 2 (planned)</div>
+</div>
+
+</body>
+</html>

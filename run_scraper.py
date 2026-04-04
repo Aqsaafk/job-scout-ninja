@@ -9,12 +9,20 @@ Usage:
 
 import asyncio
 import argparse
+import os
 from pathlib import Path
+
+from dotenv import load_dotenv
 from playwright.async_api import async_playwright
+from pymongo import MongoClient
+
+from db.client import ensure_indexes
 from scrapers.base import save_jobs
 from scrapers.japan.rikunabi import RikunabiScraper
 from scrapers.korea.wanted import WantedScraper
 from scrapers.thailand.jobsdb import JobsDBScraper
+
+load_dotenv()
 
 # Map each region to its (scraper class, browser locale) pair.
 REGION_CONFIG: dict[str, tuple] = {
@@ -39,7 +47,7 @@ ANTI_DETECTION_SCRIPT = """
 """
 
 
-async def run(region: str):
+async def run(region: str, mongo_client: MongoClient):
     scraper_cls, locale = REGION_CONFIG[region]
     data_dir = f"data/{region}"
     Path(data_dir).mkdir(parents=True, exist_ok=True)
@@ -65,7 +73,7 @@ async def run(region: str):
         jobs    = await scraper.scrape()
         await browser.close()
 
-    save_jobs(jobs, output_dir=data_dir)
+    save_jobs(jobs, output_dir=data_dir, region=region, mongo_client=mongo_client)
 
 
 def main():
@@ -78,7 +86,16 @@ def main():
     )
     # parse_known_args so --debug passes through to sys.argv (read by scrapers/base.py)
     args, _ = parser.parse_known_args()
-    asyncio.run(run(args.region))
+
+    mongo_uri    = os.getenv("MONGODB_URI", "")
+    mongo_client = MongoClient(mongo_uri) if mongo_uri else None
+    if mongo_client:
+        ensure_indexes()
+
+    asyncio.run(run(args.region, mongo_client))
+
+    if mongo_client:
+        mongo_client.close()
 
 
 if __name__ == "__main__":

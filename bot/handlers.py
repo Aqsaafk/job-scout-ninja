@@ -1,41 +1,45 @@
 import os
+import re
+from datetime import datetime, timezone
 from datetime import date
 from pathlib import Path
+
 from dotenv import load_dotenv
-from mistralai import Mistral
+from langchain_core.messages import HumanMessage
 from telegram import Update
-from telegram.ext import ContextTypes
 from telegram.constants import ParseMode
+from telegram.ext import ContextTypes
 
 load_dotenv()
 
-# ─────────────────────────────────────────
-#  CONFIG
-# ─────────────────────────────────────────
-MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY", "")
-MISTRAL_MODEL   = os.getenv("MISTRAL_MODEL", "mistral-small-latest")
+MISTRAL_MODEL = os.getenv("MISTRAL_MODEL", "mistral-small-latest")
 
-SEPARATOR = "=" * 80
 
-# Regions the bot knows about — maps region name to its data directory
+def _to_telegram_markdown(text: str) -> str:
+    """
+    Convert standard markdown to Telegram legacy Markdown.
+
+    Telegram supports: *bold*, _italic_, `code`, [text](url)
+    It does NOT support: **bold**, ### headers, ---, ___ dividers
+    """
+    # ### / ## / # headers → *bold*
+    text = re.sub(r"^#{1,6}\s+(.+)$", r"*\1*", text, flags=re.MULTILINE)
+    # **bold** → *bold*
+    text = re.sub(r"\*\*(.+?)\*\*", r"*\1*", text)
+    # __bold__ → *bold*
+    text = re.sub(r"__(.+?)__", r"*\1*", text)
+    # Horizontal rules (---, ___, ***) → blank line
+    text = re.sub(r"^(\s*[-_*]{3,}\s*)$", "", text, flags=re.MULTILINE)
+    # Collapse 3+ consecutive blank lines into 2
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
+SEPARATOR     = "=" * 80
+
 DATA_REGIONS: dict[str, str] = {
     "japan":    "data/japan",
     "korea":    "data/korea",
     "thailand": "data/thailand",
 }
-
-# ─────────────────────────────────────────
-#  PROMPTS & MESSAGES
-# ─────────────────────────────────────────
-SYSTEM_PROMPT = (
-    "You are a job search assistant specializing in the Asian job market — "
-    "particularly Japan, South Korea, and Thailand. You help users understand "
-    "job listings, explain company cultures, decode job requirements, and give "
-    "career advice for working in these countries.\n\n"
-    "You do not answer questions unrelated to jobs or careers. If asked "
-    "something off-topic, politely redirect the user back to job-related topics.\n\n"
-    "Keep responses concise and practical. Use bullet points where helpful."
-)
 
 WELCOME_MESSAGE = r"""*Welcome to JobAgent\!*
 
@@ -44,55 +48,38 @@ I help you find and understand jobs in Asia \(Japan, Korea & Thailand\)\.
 *COMMANDS*
 /jobs — Show today's job summaries
 /search \[word\] — Search jobs by keyword \(e\.g\. /search engineer\)
+/subscribe — Get notified when new job listings are added
+/unsubscribe — Stop job alert notifications
 /help — Show this guide
 
-*THINGS YOU CAN ASK*
+*THINGS YOU CAN ASK ME*
+• Find me backend jobs in Korea
+• Any remote roles in Japan today?
 • What does \[company name\] do?
-• Explain this job requirement: \[paste text\]
-• What is a good salary for a software engineer in Tokyo or Bangkok?
+• What is a good salary for a software engineer in Tokyo?
 • How do I write a Japanese\-style CV?
-• What should I know about working in Japan, Korea or Thailand?
 
 _I only answer career and job\-related questions\._"""
 
 # ─────────────────────────────────────────
-#  MISTRAL SETUP
+#  Summaries reader (used by /jobs + /search)
 # ─────────────────────────────────────────
-client = Mistral(api_key=MISTRAL_API_KEY)
 
-# Per-user conversation history — ephemeral, resets on bot restart
-user_history: dict[int, list] = {}
-
-
-def get_history(user_id: int) -> list:
-    if user_id not in user_history:
-        user_history[user_id] = [{"role": "system", "content": SYSTEM_PROMPT}]
-    return user_history[user_id]
-
-
-# ─────────────────────────────────────────
-#  SUMMARIES READER
-# ─────────────────────────────────────────
 def load_summaries(filepath: str) -> list[dict]:
-    """Parse a summaries txt file into a list of summary dicts."""
     path = Path(filepath)
     if not path.exists():
         return []
-
     text   = path.read_text(encoding="utf-8")
     blocks = text.split(SEPARATOR)
     summaries = []
-
     for block in blocks:
         block = block.strip()
         if not block or block.startswith("Job Summaries"):
             continue
-
         lines      = block.splitlines()
         source     = ""
         url        = ""
         body_lines = []
-
         for line in lines:
             if line.startswith("SOURCE:"):
                 source = line.replace("SOURCE:", "").strip()
@@ -100,16 +87,13 @@ def load_summaries(filepath: str) -> list[dict]:
                 url = line.replace("URL:", "").strip()
             elif line.strip():
                 body_lines.append(line)
-
         body = "\n".join(body_lines).strip()
         if body:
             summaries.append({"source": source, "url": url, "body": body})
-
     return summaries
 
 
 def get_today_summaries() -> list[dict]:
-    """Load today's summaries from all configured regions."""
     filename = f"summaries_{date.today()}.txt"
     all_summaries = []
     for data_dir in DATA_REGIONS.values():
@@ -122,8 +106,9 @@ def format_summary_message(s: dict) -> str:
 
 
 # ─────────────────────────────────────────
-#  COMMAND HANDLERS
+#  Command handlers
 # ─────────────────────────────────────────
+
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(WELCOME_MESSAGE, parse_mode=ParseMode.MARKDOWN_V2)
 
@@ -138,8 +123,8 @@ async def cmd_jobs(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not summaries:
         await update.message.reply_text(
             "No job summaries found for today\\.\n"
-            "Run the scraper and summariser first:\n"
-            "`uv run run_scraper\\.py && uv run run_summarizer\\.py`",
+            "Ask me to *refresh* a region, or run the CLI:\n"
+            "`uv run run_scraper\\.py \\-\\-region japan`",
             parse_mode=ParseMode.MARKDOWN_V2,
         )
         return
@@ -203,8 +188,53 @@ async def cmd_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 # ─────────────────────────────────────────
-#  MESSAGE HANDLER
+#  Subscription handlers
 # ─────────────────────────────────────────
+
+async def cmd_subscribe(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    try:
+        from db.client import get_users_collection
+        get_users_collection().update_one(
+            {"user_id": user.id},
+            {"$set": {
+                "user_id":       user.id,
+                "username":      user.username,
+                "first_name":    user.first_name,
+                "subscribed":    True,
+                "regions":       ["japan", "korea", "thailand"],
+                "subscribed_at": datetime.now(timezone.utc),
+            }},
+            upsert=True,
+        )
+        await update.message.reply_text(
+            "You're subscribed to job alerts! I'll message you whenever new "
+            "listings are scraped. Use /unsubscribe to stop at any time."
+        )
+    except Exception as e:
+        await update.message.reply_text(f"Subscription failed: {e}")
+
+
+async def cmd_unsubscribe(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    try:
+        from db.client import get_users_collection
+        result = get_users_collection().update_one(
+            {"user_id": user.id},
+            {"$set": {"subscribed": False}},
+        )
+        if result.matched_count == 0:
+            await update.message.reply_text("You weren't subscribed.")
+        else:
+            await update.message.reply_text("You've been unsubscribed from job alerts.")
+    except Exception as e:
+        await update.message.reply_text(f"Error: {e}")
+
+
+# ─────────────────────────────────────────
+#  Message handler — LangGraph agent
+# ─────────────────────────────────────────
+
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id   = update.effective_user.id
     user_name = update.effective_user.first_name
@@ -216,19 +246,28 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         chat_id=update.effective_chat.id, action="typing"
     )
 
-    history = get_history(user_id)
-    history.append({"role": "user", "content": user_text})
+    agent = context.bot_data.get("agent")
+    if agent is None:
+        await update.message.reply_text(
+            "Agent is not initialised yet. Please try again in a moment."
+        )
+        return
 
     try:
-        response = client.chat.complete(
-            model=MISTRAL_MODEL,
-            messages=history,
+        result = await agent.ainvoke(
+            {"messages": [HumanMessage(content=user_text)]},
+            config={"configurable": {"thread_id": str(user_id)}},
         )
-        reply = response.choices[0].message.content
-        history.append({"role": "assistant", "content": reply})
+        reply = result["messages"][-1].content
     except Exception as e:
         reply = f"Sorry, something went wrong: {e}"
-        print(f"[error] Mistral: {e}")
+        print(f"[error] agent: {e}")
 
-    await update.message.reply_text(reply)
+    reply = _to_telegram_markdown(reply)
+    try:
+        await update.message.reply_text(reply, parse_mode=ParseMode.MARKDOWN)
+    except Exception:
+        # Fallback: send as plain text if markdown parsing fails
+        await update.message.reply_text(reply)
+
     print(f"[bot → {user_name}] {reply[:80]}{'...' if len(reply) > 80 else ''}")
