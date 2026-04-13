@@ -204,7 +204,7 @@ async def notify_users(state: PipelineState, config: RunnableConfig) -> dict:
 
         lines = ["*New job listings are available!* 🗂\n"]
         for r in successful:
-            lines.append(f"• *{r['region'].title()}:* {r['summaries']} new summaries")
+            lines.append(f"• *{r['region'].title()}:* {r['summaries']} new listings")
         lines.append("\nAsk me about any region to see the latest listings.")
         message = "\n".join(lines)
 
