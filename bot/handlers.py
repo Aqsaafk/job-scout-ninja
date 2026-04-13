@@ -291,6 +291,14 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as exc:
         reply = "Sorry, something went wrong. Please try again."
         print(f"[error] agent: {exc}")
+    finally:
+        # Langfuse buffers events in memory — flush so they reach the server
+        # before this coroutine returns. Safe no-op if handler is None.
+        if trace_handler is not None:
+            try:
+                trace_handler.flush()
+            except Exception:
+                pass
 
     # ── Output guardrails ─────────────────────────────────────────────────────
     reply = check_output(reply)

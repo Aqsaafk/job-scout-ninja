@@ -214,7 +214,7 @@ def _should_summarize(state: AgentState) -> str:
     return "summarize" if len(state["messages"]) > _SUMMARIZE_THRESHOLD else "agent"
 
 
-async def summarize_node(state: AgentState) -> dict:
+async def summarize_node(state: AgentState, config: RunnableConfig) -> dict:
     """
     Condense old messages into a brief summary to keep context manageable.
 
@@ -258,7 +258,7 @@ async def summarize_node(state: AgentState) -> dict:
     ]
 
     try:
-        summary_resp = await llm_plain.ainvoke([HumanMessage(content=summary_prompt)])
+        summary_resp = await llm_plain.ainvoke([HumanMessage(content=summary_prompt)], config)
         summary_text = summary_resp.content or ""
     except Exception as exc:
         print(f"[agent] Summarization failed (trimming silently): {exc}")
@@ -303,7 +303,7 @@ async def agent_node(state: AgentState, config: RunnableConfig) -> dict:
                 )
             break
 
-    response = await llm.ainvoke(messages)
+    response = await llm.ainvoke(messages, config)
     return {"messages": [response]}
 
 
