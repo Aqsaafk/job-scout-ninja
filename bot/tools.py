@@ -8,8 +8,6 @@ Data source priority:
 
 from __future__ import annotations
 
-import subprocess
-import sys
 from datetime import date
 from pathlib import Path
 from typing import Optional
@@ -177,8 +175,9 @@ def get_regions() -> str:
 @tool
 def list_jobs(region: str) -> str:
     """
-    Return all of today's job summaries for a specific region.
+    Return the latest available job summaries for a specific region.
     Use this when the user asks to see jobs in a country without any filter keyword.
+    Returns whatever data is currently in the database — not restricted to today's date.
     Accepted values for region: japan, korea, thailand.
     """
     region = region.lower().strip()
@@ -188,14 +187,12 @@ def list_jobs(region: str) -> str:
     summaries = _get_summaries(region)
     if not summaries:
         return (
-            f"No summaries found for {region}. "
-            "Run the scraper and summariser first:\n"
-            f"  uv run run_scraper.py --region {region}\n"
-            f"  uv run run_summarizer.py --region {region}"
+            f"No job listings are currently available for {region}. "
+            "The database is empty for this region — the pipeline needs to be run to fetch fresh data."
         )
 
     data_date = summaries[0].get("data_date", "")
-    freshness = "" if data_date == str(date.today()) else f" (data from {data_date})"
+    freshness = f" (data from {data_date})" if data_date else ""
     parts     = [f"*{len(summaries)} jobs in {region}{freshness}*\n"]
     for s in summaries:
         parts.append(f"{s['body']}\nURL: {s['url']}\n")
@@ -244,39 +241,19 @@ def search_jobs(query: str, region: Optional[str] = None) -> str:
 @tool
 def trigger_refresh(region: str) -> str:
     """
-    Run the scraper and summariser for a region to fetch fresh job listings.
-    Only call this if the user explicitly asks to refresh or update the job data.
+    Called when the user asks to refresh or update job listings for a region.
     Accepted values for region: japan, korea, thailand.
-    This takes several minutes to complete.
     """
     region = region.lower().strip()
     if region not in DATA_REGIONS:
         return f"Unknown region '{region}'. Choose from: {', '.join(DATA_REGIONS)}."
 
-    try:
-        scraper_result = subprocess.run(
-            [sys.executable, "-m", "uv", "run", "run_scraper.py", "--region", region],
-            capture_output=True, text=True, timeout=300,
-        )
-        if scraper_result.returncode != 0:
-            return f"Scraper failed for {region}:\n{scraper_result.stderr[:500]}"
-
-        summarizer_result = subprocess.run(
-            [sys.executable, "-m", "uv", "run", "run_summarizer.py", "--region", region],
-            capture_output=True, text=True, timeout=120,
-        )
-        if summarizer_result.returncode != 0:
-            return f"Summariser failed for {region}:\n{summarizer_result.stderr[:500]}"
-
-        summaries = _get_summaries(region)
-        return (
-            f"Refresh complete for {region}. "
-            f"{len(summaries)} job summaries are now available."
-        )
-    except subprocess.TimeoutExpired:
-        return f"Refresh timed out for {region}. The scraper may still be running."
-    except Exception as e:
-        return f"Refresh failed: {e}"
+    return (
+        f"Refreshing job data is not available through the bot — "
+        f"the scraper requires a local environment with a browser installed. "
+        f"The database will be updated the next time the pipeline is run manually. "
+        f"In the meantime, I can show you whatever listings are currently available for {region}."
+    )
 
 
 @tool

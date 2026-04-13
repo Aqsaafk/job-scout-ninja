@@ -1,8 +1,6 @@
 import os
 import re
 from datetime import datetime, timezone
-from datetime import date
-from pathlib import Path
 
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage
@@ -33,20 +31,14 @@ def _to_telegram_markdown(text: str) -> str:
     # Collapse 3+ consecutive blank lines into 2
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
-SEPARATOR     = "=" * 80
 
-DATA_REGIONS: dict[str, str] = {
-    "japan":    "data/japan",
-    "korea":    "data/korea",
-    "thailand": "data/thailand",
-}
 
 WELCOME_MESSAGE = r"""*Welcome to JobAgent\!*
 
 I help you find and understand jobs in Asia \(Japan, Korea & Thailand\)\.
 
 *COMMANDS*
-/jobs — Show today's job summaries
+/jobs — Show the latest job summaries
 /search \[word\] — Search jobs by keyword \(e\.g\. /search engineer\)
 /subscribe — Get notified when new job listings are added
 /unsubscribe — Stop job alert notifications
@@ -63,46 +55,24 @@ _I only answer career and job\-related questions\._"""
 
 # ─────────────────────────────────────────
 #  Summaries reader (used by /jobs + /search)
+#  Uses MongoDB as primary source, falls back to the most recent txt file.
 # ─────────────────────────────────────────
 
-def load_summaries(filepath: str) -> list[dict]:
-    path = Path(filepath)
-    if not path.exists():
-        return []
-    text   = path.read_text(encoding="utf-8")
-    blocks = text.split(SEPARATOR)
-    summaries = []
-    for block in blocks:
-        block = block.strip()
-        if not block or block.startswith("Job Summaries"):
-            continue
-        lines      = block.splitlines()
-        source     = ""
-        url        = ""
-        body_lines = []
-        for line in lines:
-            if line.startswith("SOURCE:"):
-                source = line.replace("SOURCE:", "").strip()
-            elif line.startswith("URL:"):
-                url = line.replace("URL:", "").strip()
-            elif line.strip():
-                body_lines.append(line)
-        body = "\n".join(body_lines).strip()
-        if body:
-            summaries.append({"source": source, "url": url, "body": body})
-    return summaries
-
-
-def get_today_summaries() -> list[dict]:
-    filename = f"summaries_{date.today()}.txt"
-    all_summaries = []
-    for data_dir in DATA_REGIONS.values():
-        all_summaries.extend(load_summaries(str(Path(data_dir) / filename)))
-    return all_summaries
+def get_latest_summaries(region: str | None = None) -> list[dict]:
+    """
+    Return the most recent job summaries regardless of date.
+    Tries MongoDB first, then falls back to the newest local txt file.
+    """
+    from bot.tools import _get_summaries
+    return _get_summaries(region)
 
 
 def format_summary_message(s: dict) -> str:
-    return f"{s['body']}\n\n[View listing]({s['url']})"
+    url = s.get("url", "")
+    body = s.get("body", "")
+    if url:
+        return f"{body}\n\n[View listing]({url})"
+    return body
 
 
 # ─────────────────────────────────────────
@@ -118,19 +88,20 @@ async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_jobs(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    summaries = get_today_summaries()
+    summaries = get_latest_summaries()
 
     if not summaries:
         await update.message.reply_text(
-            "No job summaries found for today\\.\n"
-            "Ask me to *refresh* a region, or run the CLI:\n"
-            "`uv run run_scraper\\.py \\-\\-region japan`",
+            "No job listings are in the database yet\\. "
+            "The pipeline hasn't been run — try again later or ask me about a specific region\\.",
             parse_mode=ParseMode.MARKDOWN_V2,
         )
         return
 
+    data_date = summaries[0].get("data_date", "")
+    date_note = f" \\(data from {data_date}\\)" if data_date else ""
     await update.message.reply_text(
-        f"Found *{len(summaries)}* job listings for today:",
+        f"Found *{len(summaries)}* job listings{date_note}:",
         parse_mode=ParseMode.MARKDOWN_V2,
     )
 
@@ -143,7 +114,7 @@ async def cmd_jobs(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
         except Exception:
             await update.message.reply_text(
-                f"{s['body']}\n\n{s['url']}",
+                f"{s.get('body', '')}\n\n{s.get('url', '')}",
                 disable_web_page_preview=True,
             )
 
@@ -158,14 +129,20 @@ async def cmd_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
 
-    summaries = get_today_summaries()
-    matches   = [s for s in summaries if keyword in s["body"].lower()]
+    summaries = get_latest_summaries()
+    matches   = [s for s in summaries if keyword in s.get("body", "").lower()]
 
     if not matches:
-        await update.message.reply_text(
-            f'No jobs found matching "*{keyword}*"\\.',
-            parse_mode=ParseMode.MARKDOWN_V2,
-        )
+        if not summaries:
+            await update.message.reply_text(
+                "No job listings are in the database yet\\. Try again after the pipeline runs\\.",
+                parse_mode=ParseMode.MARKDOWN_V2,
+            )
+        else:
+            await update.message.reply_text(
+                f'No jobs found matching "*{keyword}*"\\.',
+                parse_mode=ParseMode.MARKDOWN_V2,
+            )
         return
 
     await update.message.reply_text(
@@ -182,7 +159,7 @@ async def cmd_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
         except Exception:
             await update.message.reply_text(
-                f"{s['body']}\n\n{s['url']}",
+                f"{s.get('body', '')}\n\n{s.get('url', '')}",
                 disable_web_page_preview=True,
             )
 
