@@ -8,6 +8,7 @@ dependencies = [
     "beautifulsoup4>=4.14.3",
     "deep-translator>=1.11.4",
     "langchain-mistralai>=1.1.2",
+    "langfuse>=2.0.0",
     "langgraph>=1.1.4",
     "langgraph-checkpoint-mongodb>=0.3.1",
     "mistralai>=1.12.4",

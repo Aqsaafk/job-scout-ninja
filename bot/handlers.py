@@ -8,6 +8,9 @@ from telegram import Update
 from telegram.constants import ParseMode
 from telegram.ext import ContextTypes
 
+from bot.guardrails import GuardrailViolation, check_input, check_output
+from bot.observability import get_trace_handler
+
 load_dotenv()
 
 MISTRAL_MODEL = os.getenv("MISTRAL_MODEL", "mistral-small-latest")
@@ -42,11 +45,13 @@ I help you find and understand jobs in Asia \(Japan, Korea & Thailand\)\.
 /search \[word\] — Search jobs by keyword \(e\.g\. /search engineer\)
 /subscribe — Get notified when new job listings are added
 /unsubscribe — Stop job alert notifications
+/clear — Reset conversation history
 /help — Show this guide
 
 *THINGS YOU CAN ASK ME*
-• Find me backend jobs in Korea
-• Any remote roles in Japan today?
+• Jobs in Japan
+• Backend roles in Korea
+• Any remote roles in Thailand?
 • What does \[company name\] do?
 • What is a good salary for a software engineer in Tokyo?
 • How do I write a Japanese\-style CV?
@@ -209,6 +214,38 @@ async def cmd_unsubscribe(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 # ─────────────────────────────────────────
+#  Clear conversation history
+# ─────────────────────────────────────────
+
+async def cmd_clear(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Delete the LangGraph checkpoint for this user so they start fresh.
+
+    MongoDBSaver stores checkpoints across three collections:
+      - checkpoints
+      - checkpoint_writes
+      - checkpoint_blobs
+    All use thread_id = str(telegram user_id) as the primary key.
+    """
+    user_id = str(update.effective_user.id)
+    try:
+        from db.client import get_db
+        db      = get_db()
+        deleted = 0
+        for col_name in ("checkpoints", "checkpoint_writes", "checkpoint_blobs"):
+            result   = db[col_name].delete_many({"thread_id": user_id})
+            deleted += result.deleted_count
+
+        await update.message.reply_text(
+            "Conversation history cleared. Starting fresh — what would you like to know?"
+        )
+        print(f"[clear] Removed {deleted} checkpoint docs for user {user_id}")
+    except Exception as exc:
+        await update.message.reply_text("Couldn't clear history. Please try again.")
+        print(f"[error] cmd_clear: {exc}")
+
+
+# ─────────────────────────────────────────
 #  Message handler — LangGraph agent
 # ─────────────────────────────────────────
 
@@ -223,6 +260,14 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         chat_id=update.effective_chat.id, action="typing"
     )
 
+    # ── Input guardrails ──────────────────────────────────────────────────────
+    try:
+        check_input(user_text)
+    except GuardrailViolation as gv:
+        print(f"[guardrail:input] {gv}")
+        await update.message.reply_text(gv.safe_response)
+        return
+
     agent = context.bot_data.get("agent")
     if agent is None:
         await update.message.reply_text(
@@ -230,21 +275,31 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
 
+    # ── Agent invocation (with Langfuse tracing if configured) ───────────────
+    trace_handler = get_trace_handler(user_id)
+    callbacks     = [trace_handler] if trace_handler else []
+
     try:
         result = await agent.ainvoke(
             {"messages": [HumanMessage(content=user_text)]},
-            config={"configurable": {"thread_id": str(user_id)}},
+            config={
+                "configurable": {"thread_id": str(user_id)},
+                "callbacks":    callbacks,
+            },
         )
-        reply = result["messages"][-1].content
-    except Exception as e:
-        reply = f"Sorry, something went wrong: {e}"
-        print(f"[error] agent: {e}")
+        reply = result["messages"][-1].content or ""
+    except Exception as exc:
+        reply = "Sorry, something went wrong. Please try again."
+        print(f"[error] agent: {exc}")
 
+    # ── Output guardrails ─────────────────────────────────────────────────────
+    reply = check_output(reply)
+
+    # ── Format + send ─────────────────────────────────────────────────────────
     reply = _to_telegram_markdown(reply)
     try:
         await update.message.reply_text(reply, parse_mode=ParseMode.MARKDOWN)
     except Exception:
-        # Fallback: send as plain text if markdown parsing fails
         await update.message.reply_text(reply)
 
     print(f"[bot → {user_name}] {reply[:80]}{'...' if len(reply) > 80 else ''}")

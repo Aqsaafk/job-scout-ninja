@@ -14,6 +14,7 @@ from telegram.ext import (
 from bot.agent import MISTRAL_MODEL, MONGODB_URI, create_agent
 from db.client import ensure_indexes, set_client
 from bot.handlers import (
+    cmd_clear,
     cmd_help,
     cmd_jobs,
     cmd_search,
@@ -78,6 +79,7 @@ async def main():
     app.add_handler(CommandHandler("search",      cmd_search))
     app.add_handler(CommandHandler("subscribe",   cmd_subscribe))
     app.add_handler(CommandHandler("unsubscribe", cmd_unsubscribe))
+    app.add_handler(CommandHandler("clear",       cmd_clear))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
     await app.initialize()
