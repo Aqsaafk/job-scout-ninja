@@ -2,18 +2,29 @@
 Minimal HTTP health-check server for Render (and similar platforms).
 
 Render's free tier kills any web service that doesn't bind to $PORT within
-90 seconds. This module starts a tiny stdlib HTTP server in a daemon thread
-so Render sees a live web service.
+90 seconds. This module starts a tiny HTTP server in a background daemon
+thread so Render sees a live web service.
 
-UptimeRobot then pings GET /health every 5 minutes, preventing the free
-tier from sleeping due to inactivity.
+UptimeRobot pings GET /health every 5 minutes to prevent the free tier
+from sleeping due to inactivity.
+
+Uses ThreadingHTTPServer so each ping is handled in its own thread —
+the health endpoint stays responsive even when the asyncio event loop is
+busy with a Mistral API call or MongoDB query.
 
 No extra dependencies — uses only Python stdlib.
 """
 
 import os
 import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
+from socketserver import ThreadingMixIn, TCPServer
+
+
+class _ThreadingHTTPServer(ThreadingMixIn, TCPServer):
+    """HTTP server that handles each request in a separate thread."""
+    allow_reuse_address = True
+    daemon_threads = True
 
 
 class _HealthHandler(BaseHTTPRequestHandler):
@@ -24,7 +35,6 @@ class _HealthHandler(BaseHTTPRequestHandler):
         self.wfile.write(b"OK")
 
     def log_message(self, *args):
-        # Suppress per-request access logs to keep stdout clean
         pass
 
 
@@ -35,9 +45,9 @@ def start_health_server() -> None:
     Binds to $PORT (Render injects this) or 8080 locally.
     """
     port   = int(os.getenv("PORT", "8080"))
-    server = HTTPServer(("0.0.0.0", port), _HealthHandler)
+    server = _ThreadingHTTPServer(("0.0.0.0", port), _HealthHandler)
 
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
 
-    print(f"[health] Server listening on port {port} → use https://<your-app>.onrender.com/health for UptimeRobot")
+    print(f"[health] Server listening on port {port}")

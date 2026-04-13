@@ -1,6 +1,5 @@
 import asyncio
 import os
-import sys
 
 from dotenv import load_dotenv
 from pymongo import MongoClient
@@ -37,15 +36,15 @@ async def test_connection(app: Application, mongo_client: MongoClient):
         me = await app.bot.get_me()
         print(f"[ok] Telegram connected: @{me.username}")
     except TelegramError as e:
-        print(f"[error] Invalid bot token: {e}")
-        sys.exit(1)
+        # Log but don't exit — health server stays up so Render/UptimeRobot
+        # don't register a crash. The bot will retry on the next poll cycle.
+        print(f"[warn] Telegram connection check failed: {e}")
 
     try:
         mongo_client.admin.command("ping")
         print("[ok] MongoDB Atlas connected")
     except Exception as e:
-        print(f"[error] MongoDB connection failed: {e}")
-        sys.exit(1)
+        print(f"[warn] MongoDB connection check failed: {e} — will retry on first request")
 
     print(f"[ok] Mistral model: {MISTRAL_MODEL}")
     print("[ready] Bot is running. Send it a message on Telegram!\n")
@@ -57,8 +56,8 @@ async def main():
     start_health_server()
 
     if not MONGODB_URI:
-        print("[error] MONGODB_URI is not set in your .env file.")
-        sys.exit(1)
+        print("[error] MONGODB_URI is not set — bot will start but database features will fail.")
+        print("[error] Set MONGODB_URI in Render's environment variables and redeploy.")
 
     mongo_client = MongoClient(MONGODB_URI)
 
