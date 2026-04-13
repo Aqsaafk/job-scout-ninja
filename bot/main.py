@@ -22,7 +22,7 @@ from bot.handlers import (
     cmd_unsubscribe,
     handle_message,
 )
-from bot.health import start_health_server
+from bot.health import self_ping_loop, start_health_server
 from pipeline.orchestrator import run_pipeline_scheduler
 
 load_dotenv()
@@ -85,9 +85,12 @@ async def main():
     await app.start()
     await app.updater.start_polling(drop_pending_updates=True)
 
+    # Keep Render's free tier awake by pinging our own public URL every 4 min.
+    # This goes through Render's reverse proxy and resets the inactivity timer,
+    # so the service never sleeps even if UptimeRobot backs off its interval.
+    asyncio.create_task(self_ping_loop())
+
     # Launch pipeline scheduler as a background task in the same event loop.
-    # It checks data freshness on startup, runs the pipeline if stale, then
-    # sleeps until the next scheduled run.
     asyncio.create_task(
         run_pipeline_scheduler(
             bot           = app.bot,
